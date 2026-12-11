@@ -115,6 +115,10 @@ function startClientAppearance(): void {
       previous.fontSizeInterface !== settings.fontSizeInterface ||
       previous.fontSizePrompt !== settings.fontSizePrompt ||
       previous.fontSizeCode !== settings.fontSizeCode ||
+      previous.fontWeightInterface !== settings.fontWeightInterface ||
+      previous.fontWeightCode !== settings.fontWeightCode ||
+      previous.lineHeightInterface !== settings.lineHeightInterface ||
+      previous.lineHeightCode !== settings.lineHeightCode ||
       previous.fontSmoothing !== settings.fontSmoothing ||
       previousSeparateFonts !== separateFonts
     ) {
@@ -125,6 +129,10 @@ function startClientAppearance(): void {
         sizeInterface: settings.fontSizeInterface,
         sizePrompt: settings.fontSizePrompt,
         sizeCode: settings.fontSizeCode,
+        weightInterface: settings.fontWeightInterface,
+        weightCode: settings.fontWeightCode,
+        lineHeightInterface: settings.lineHeightInterface,
+        lineHeightCode: settings.lineHeightCode,
         smoothing: settings.fontSmoothing,
         separate: separateFonts,
       });

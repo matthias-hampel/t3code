@@ -59,6 +59,7 @@ import { cn } from "~/lib/utils";
 import { type TerminalContextSelection } from "~/lib/terminalContext";
 import {
   GhosttyTerminalSurface,
+  type GhosttyTerminalFont,
   type GhosttyTerminalSurfaceOptions,
 } from "~/terminal/ghostty/surface";
 import { type GhosttyColor, type GhosttyTheme } from "~/terminal/ghostty/core";
@@ -107,11 +108,7 @@ import {
   focusTerminalViewport,
   registerTerminalFocusTarget,
 } from "../lib/terminalFocus";
-import {
-  resolveTerminalFontPreference,
-  resolveTerminalFontSizePreference,
-  TYPOGRAPHY_ADVANCED_STORAGE_KEY,
-} from "../appearanceFonts";
+import { resolveTerminalPreference, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../appearanceFonts";
 
 const MIN_DRAWER_HEIGHT = 180;
 const MAX_DRAWER_HEIGHT_RATIO = 0.75;
@@ -337,9 +334,25 @@ function readThemeColor(styles: CSSStyleDeclaration, variable: string, fallback:
   return normalizeComputedColor(styles.getPropertyValue(variable), fallback);
 }
 
-function terminalFontOptions(family: string, size: number): { family?: string; size: number } {
+interface TerminalFontPreference {
+  readonly family: string;
+  readonly size: number;
+  readonly weight: number;
+  readonly lineHeight: number | null;
+}
+
+function terminalFontOptions({ family, ...rest }: TerminalFontPreference): GhosttyTerminalFont {
   const trimmed = family.trim();
-  return trimmed.length > 0 ? { family: trimmed, size } : { size };
+  return trimmed.length > 0 ? { family: trimmed, ...rest } : rest;
+}
+
+function sameTerminalFont(a: TerminalFontPreference, b: TerminalFontPreference): boolean {
+  return (
+    a.family === b.family &&
+    a.size === b.size &&
+    a.weight === b.weight &&
+    a.lineHeight === b.lineHeight
+  );
 }
 
 export function terminalThemeFromApp(mountElement?: HTMLElement | null): GhosttyTheme {
@@ -638,20 +651,39 @@ function TerminalSessionViewport({
   const canAddSelectionToChat = useEffectEvent(() => onAddTerminalContext !== undefined);
   const readTerminalLabel = useEffectEvent(() => terminalLabel);
   const terminalFontFamily = useClientSettings((settings) =>
-    resolveTerminalFontPreference({
+    resolveTerminalPreference({
       advanced: advancedTypography,
       code: settings.fontFamilyCode,
       terminal: settings.fontFamilyTerminal,
     }),
   );
   const terminalFontSize = useClientSettings((settings) =>
-    resolveTerminalFontSizePreference({
+    resolveTerminalPreference({
       advanced: advancedTypography,
       code: settings.fontSizeCode,
       terminal: settings.fontSizeTerminal,
     }),
   );
-  const terminalFontRef = useRef({ family: terminalFontFamily, size: terminalFontSize });
+  const terminalFontWeight = useClientSettings((settings) =>
+    resolveTerminalPreference({
+      advanced: advancedTypography,
+      code: settings.fontWeightCode,
+      terminal: settings.fontWeightTerminal,
+    }),
+  );
+  const terminalLineHeight = useClientSettings((settings) =>
+    resolveTerminalPreference({
+      advanced: advancedTypography,
+      code: settings.lineHeightCode,
+      terminal: settings.lineHeightTerminal,
+    }),
+  );
+  const terminalFontRef = useRef<TerminalFontPreference>({
+    family: terminalFontFamily,
+    size: terminalFontSize,
+    weight: terminalFontWeight,
+    lineHeight: terminalLineHeight,
+  });
   // Keyed by the launch (see TerminalViewport), so the atom is fixed for this surface.
   const terminalSessionAtom = attachedTerminalSessionAtom(environmentId, {
     threadId,
@@ -745,13 +777,18 @@ function TerminalSessionViewport({
     if (visible) consumePendingTerminalFocus(threadRef, terminalId);
   }, [terminalId, threadRef, visible]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies font family and size changes to the live Ghostty terminal surface
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies font preference changes to the live Ghostty terminal surface
   useEffect(() => {
-    const current = terminalFontRef.current;
-    if (current.family === terminalFontFamily && current.size === terminalFontSize) return;
-    terminalFontRef.current = { family: terminalFontFamily, size: terminalFontSize };
-    void terminalRef.current?.setFont(terminalFontOptions(terminalFontFamily, terminalFontSize));
-  }, [terminalFontFamily, terminalFontSize]);
+    const next = {
+      family: terminalFontFamily,
+      size: terminalFontSize,
+      weight: terminalFontWeight,
+      lineHeight: terminalLineHeight,
+    };
+    if (sameTerminalFont(terminalFontRef.current, next)) return;
+    terminalFontRef.current = next;
+    void terminalRef.current?.setFont(terminalFontOptions(next));
+  }, [terminalFontFamily, terminalFontSize, terminalFontWeight, terminalLineHeight]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- creates the Ghostty terminal in the mount node and subscribes it to the terminal session
   useEffect(() => {
@@ -768,7 +805,7 @@ function TerminalSessionViewport({
       const setupFont = terminalFontRef.current;
       const terminalOptions = withLiveVisibility(visibleRef, {
         theme: terminalThemeFromApp(mount),
-        font: terminalFontOptions(setupFont.family, setupFont.size),
+        font: terminalFontOptions(setupFont),
         onData: (data) => handleData(data),
         onBinary: (data) => void sendTerminalInput(data, m(msg("Terminal write failed")), "binary"),
         onReply: (data) => void sendTerminalInput(data, m(msg("Terminal write failed")), "reply"),
@@ -800,8 +837,8 @@ function TerminalSessionViewport({
       terminal.input.readOnly = !hasTerminalWriteAccess();
       // Reapply font settings hydrated during loading, when terminalRef was null.
       const currentFont = terminalFontRef.current;
-      if (currentFont.family !== setupFont.family || currentFont.size !== setupFont.size) {
-        void terminal.setFont(terminalFontOptions(currentFont.family, currentFont.size));
+      if (!sameTerminalFont(currentFont, setupFont)) {
+        void terminal.setFont(terminalFontOptions(currentFont));
       }
       const latestSession = readTerminalSession();
       terminal.setSharedGrid(latestSession.grid);

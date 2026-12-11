@@ -89,6 +89,12 @@ type TypographySettings = Pick<
   | "fontSizePrompt"
   | "fontSizeCode"
   | "fontSizeTerminal"
+  | "fontWeightInterface"
+  | "fontWeightCode"
+  | "fontWeightTerminal"
+  | "lineHeightInterface"
+  | "lineHeightCode"
+  | "lineHeightTerminal"
   | "fontSmoothing"
 >;
 
@@ -98,7 +104,9 @@ export function getChangedTypographySettingLabels(
 ): string[] {
   return [
     ...(settings.fontFamilySans !== DEFAULT_UNIFIED_SETTINGS.fontFamilySans ||
-    settings.fontSizeInterface !== DEFAULT_UNIFIED_SETTINGS.fontSizeInterface
+    settings.fontSizeInterface !== DEFAULT_UNIFIED_SETTINGS.fontSizeInterface ||
+    settings.fontWeightInterface !== DEFAULT_UNIFIED_SETTINGS.fontWeightInterface ||
+    settings.lineHeightInterface !== DEFAULT_UNIFIED_SETTINGS.lineHeightInterface
       ? [resolve(msg("Interface font"))]
       : []),
     ...(settings.fontFamilyComposer !== DEFAULT_UNIFIED_SETTINGS.fontFamilyComposer ||
@@ -106,11 +114,15 @@ export function getChangedTypographySettingLabels(
       ? [resolve(msg("Prompt font"))]
       : []),
     ...(settings.fontFamilyCode !== DEFAULT_UNIFIED_SETTINGS.fontFamilyCode ||
-    settings.fontSizeCode !== DEFAULT_UNIFIED_SETTINGS.fontSizeCode
+    settings.fontSizeCode !== DEFAULT_UNIFIED_SETTINGS.fontSizeCode ||
+    settings.fontWeightCode !== DEFAULT_UNIFIED_SETTINGS.fontWeightCode ||
+    settings.lineHeightCode !== DEFAULT_UNIFIED_SETTINGS.lineHeightCode
       ? [resolve(msg("Code font"))]
       : []),
     ...(settings.fontFamilyTerminal !== DEFAULT_UNIFIED_SETTINGS.fontFamilyTerminal ||
-    settings.fontSizeTerminal !== DEFAULT_UNIFIED_SETTINGS.fontSizeTerminal
+    settings.fontSizeTerminal !== DEFAULT_UNIFIED_SETTINGS.fontSizeTerminal ||
+    settings.fontWeightTerminal !== DEFAULT_UNIFIED_SETTINGS.fontWeightTerminal ||
+    settings.lineHeightTerminal !== DEFAULT_UNIFIED_SETTINGS.lineHeightTerminal
       ? [resolve(msg("Terminal font"))]
       : []),
     ...(settings.fontSmoothing !== DEFAULT_UNIFIED_SETTINGS.fontSmoothing
