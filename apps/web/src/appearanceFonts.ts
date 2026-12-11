@@ -19,20 +19,12 @@ export const DEFAULT_CODE_FONT_STACK =
 
 export const TYPOGRAPHY_ADVANCED_STORAGE_KEY = "t3code:typography-advanced";
 
-export function resolveTerminalFontPreference(input: {
+/** Without separate fonts the terminal follows the monospace (code) preferences. */
+export function resolveTerminalPreference<T>(input: {
   readonly advanced: boolean;
-  readonly code: string;
-  readonly terminal: string;
-}): string {
-  if (input.advanced) return input.terminal;
-  return input.code;
-}
-
-export function resolveTerminalFontSizePreference(input: {
-  readonly advanced: boolean;
-  readonly code: number;
-  readonly terminal: number;
-}): number {
+  readonly code: T;
+  readonly terminal: T;
+}): T {
   if (input.advanced) return input.terminal;
   return input.code;
 }
@@ -65,6 +57,10 @@ export interface AppearanceFontPreferences {
   readonly sizeInterface: number;
   readonly sizePrompt: number;
   readonly sizeCode: number;
+  readonly weightInterface: number;
+  readonly weightCode: number;
+  readonly lineHeightInterface: number | null;
+  readonly lineHeightCode: number | null;
   readonly smoothing: boolean;
   readonly separate: boolean;
 }
@@ -107,10 +103,37 @@ export function applyAppearanceFontVariables(
   root.style.setProperty("--font-size-code", `${code}px`);
   root.style.setProperty("--diffs-font-size", `${code}px`);
 
+  root.style.fontWeight = String(preferences.weightInterface);
+  root.style.setProperty("--font-weight-code", String(preferences.weightCode));
+  setOptionalProperty(root, "--leading-chat", preferences.lineHeightInterface);
+  setOptionalProperty(root, "--line-height-code", preferences.lineHeightCode);
+  root.toggleAttribute("data-code-line-height", preferences.lineHeightCode !== null);
+  const diffsLineHeight = resolveDiffsLineHeight(code, preferences.lineHeightCode);
+  if (diffsLineHeight === null) {
+    root.style.removeProperty("--diffs-line-height");
+  } else {
+    root.style.setProperty("--diffs-line-height", `${diffsLineHeight}px`);
+  }
+
   if (preferences.smoothing) {
     root.style.setProperty("-webkit-font-smoothing", "antialiased");
   } else {
     root.style.removeProperty("-webkit-font-smoothing");
+  }
+}
+
+/** Diff rows need whole pixels: the virtualizer sizes rows from the same number. */
+export function resolveDiffsLineHeight(sizeCode: number, lineHeight: number | null): number | null {
+  if (lineHeight === null) return null;
+  return Math.round(clampCodeFontSize(sizeCode) * lineHeight);
+}
+
+// Unset line heights fall back in CSS, so each surface keeps its own default.
+function setOptionalProperty(root: HTMLElement, variable: string, value: number | null): void {
+  if (value === null) {
+    root.style.removeProperty(variable);
+  } else {
+    root.style.setProperty(variable, String(value));
   }
 }
 

@@ -181,8 +181,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 /* The font tokens are declared outside the inline theme so utilities reference
    the variables and Settings -> Appearance can override them at runtime. The
-   default stacks are mirrored in `appearanceFonts.ts`. */
+   default stacks are mirrored in `appearanceFonts.ts`. leading-chat is chat
+   message prose; its default matches leading-relaxed. */
 @theme {
+  --leading-chat: 1.625;
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono:
@@ -1928,15 +1930,33 @@ code {
   font-family: var(--font-mono);
 }
 
-/* Code blocks in chat carry the size preference. Scoped to chat markdown
-   rather than every pre: a global rule would beat text-size utilities and
-   inherited sizes on unrelated pre surfaces (terminal previews, approvals).
-   Inline code stays relative to its sentence so it never towers over prose;
-   diffs and file previews take the size through --diffs-font-size. */
+/* Code blocks in chat carry the size, weight and line height preferences.
+   Scoped to chat markdown rather than every pre: a global rule would beat
+   text-size utilities and inherited sizes on unrelated pre surfaces (terminal
+   previews, approvals). Inline code stays relative to its sentence so it never
+   towers over prose; diffs and file previews take the preferences through
+   their --diffs-* hooks. */
 .chat-markdown .chat-markdown-shiki :is(.shiki, .diffs),
 .chat-markdown .chat-markdown-codeblock pre,
 :is(.chat-markdown, .composer-tiptap) pre code {
   font-size: var(--font-size-code, inherit);
+  font-weight: var(--font-weight-code, inherit);
+}
+
+/* Gated so an unset preference leaves each surface's own line height alone. */
+:root[data-code-line-height]
+  :is(
+    .chat-markdown .chat-markdown-shiki :is(.shiki, .diffs),
+    .chat-markdown .chat-markdown-codeblock pre,
+    :is(.chat-markdown, .composer-tiptap) pre code
+  ) {
+  line-height: var(--line-height-code);
+}
+
+/* Weight inherits into Pierre's shadow roots, which have no weight hook of their own. */
+diffs-container,
+[data-diff-preview-host] {
+  font-weight: var(--font-weight-code, inherit);
 }
 
 /* @pierre/diffs surfaces (diffs, file previews, annotatable code, search

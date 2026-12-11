@@ -16,7 +16,7 @@ import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { useDiffThemeName, type DiffThemeName } from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { hasCommandForKeyDown } from "~/shortcuts/dispatcher";
-import { GhosttyTerminalSurface } from "~/terminal/ghostty/surface";
+import { type GhosttyTerminalFont, GhosttyTerminalSurface } from "~/terminal/ghostty/surface";
 import { Skeleton } from "../ui/skeleton";
 
 const PREVIEW_SKILLS: ReadonlyArray<ServerProviderSkill> = [
@@ -105,7 +105,7 @@ function StaticDiffHtml({ html }: { html: string }) {
     bridge.textContent = DIFF_PREVIEW_THEME_BRIDGE;
     shadow.append(bridge);
   };
-  return <div ref={attachHtml} />;
+  return <div ref={attachHtml} data-diff-preview-host="" />;
 }
 
 const diffPreviewHtmlAtom = Atom.family((theme: DiffThemeName) =>
@@ -151,22 +151,29 @@ const TERMINAL_PREVIEW_TRANSCRIPT =
   TERMINAL_PROMPT;
 const TERMINAL_PREVIEW_ROWS = TERMINAL_PREVIEW_TRANSCRIPT.split("\r\n").length;
 
-function previewTerminalFont(family: string, size: number): { family?: string; size: number } {
-  const trimmed = family.trim();
-  return trimmed.length > 0 ? { family: trimmed, size } : { size };
+interface TerminalPreviewFont {
+  readonly family: string;
+  readonly size: number;
+  readonly weight: number;
+  readonly lineHeight: number | null;
 }
 
-export function TerminalFontPreview({ family, size }: { family: string; size: number }) {
+function previewTerminalFont({ family, ...rest }: TerminalPreviewFont): GhosttyTerminalFont {
+  const trimmed = family.trim();
+  return trimmed.length > 0 ? { family: trimmed, ...rest } : rest;
+}
+
+export function TerminalFontPreview({ family, size, weight, lineHeight }: TerminalPreviewFont) {
   const gt = useGT();
   const mountRef = useRef<HTMLDivElement>(null);
   const [surface, setSurface] = useState<GhosttyTerminalSurface | null>(null);
-  const [initialFont] = useState(() => previewTerminalFont(family, size));
+  const [initialFont] = useState(() => previewTerminalFont({ family, size, weight, lineHeight }));
 
   // The box grows with the font so the whole transcript shows without scrolling.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the font to the Ghostty preview surface and resizes its DOM box to fit the rows
   useEffect(() => {
     if (!surface) return;
-    void surface.setFont(previewTerminalFont(family, size)).then(() => {
+    void surface.setFont(previewTerminalFont({ family, size, weight, lineHeight })).then(() => {
       const mount = mountRef.current;
       if (!mount) return;
       // The border sits inside the box's height and is not part of the terminal's grid.
@@ -174,7 +181,7 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
       mount.style.height = `${surface.heightForRows(TERMINAL_PREVIEW_ROWS) + border}px`;
       surface.fit();
     });
-  }, [surface, family, size]);
+  }, [surface, family, size, weight, lineHeight]);
 
   // Palette changes may preserve light/dark mode; re-read terminal tokens for every theme change.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes theme tokens read from the DOM's computed styles into the Ghostty preview surface

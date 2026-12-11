@@ -18,6 +18,7 @@ import {
 import {
   measureGhosttyCell,
   renderGhosttySnapshot,
+  terminalBoldWeight,
   terminalGridSize,
   type GhosttyCellRange,
   type GhosttyCellMetrics,
@@ -47,16 +48,16 @@ const TERMINAL_LINK_HOVER_DELAY_MS = 250;
 /** End an unterminated synchronized update instead of freezing the last frame. */
 const SYNCHRONIZED_OUTPUT_RENDER_TIMEOUT_MS = 500;
 const TERMINAL_FONT_LOAD_TEXT = "iMW0@# .";
-const TERMINAL_FONT_LOAD_VARIANTS = [
-  "normal 400",
-  "normal 700",
-  "italic 400",
-  "italic 700",
-] as const;
-
 export interface GhosttyTerminalFont {
   readonly family?: string;
   readonly size?: number;
+  readonly weight?: number;
+  readonly lineHeight?: number | null;
+}
+
+function terminalFontLoadVariants(weight: number): string[] {
+  const bold = terminalBoldWeight(weight);
+  return [`normal ${weight}`, `normal ${bold}`, `italic ${weight}`, `italic ${bold}`];
 }
 
 let symbolsFontLoad: Promise<void> | null = null;
@@ -105,6 +106,7 @@ function terminalFontFamily(family?: string): string {
 async function loadTerminalFontFamily(
   family: string | undefined,
   size: number,
+  weight: number,
   environment?: {
     readonly load: (font: string, text: string) => Promise<unknown>;
     readonly resolve: (family: string | undefined) => string;
@@ -115,7 +117,7 @@ async function loadTerminalFontFamily(
     environment?.load ?? ((font: string, text: string) => document.fonts.load(font, text));
   try {
     await Promise.all(
-      TERMINAL_FONT_LOAD_VARIANTS.map((variant) =>
+      terminalFontLoadVariants(weight).map((variant) =>
         load(`${variant} ${size}px ${candidate}`, TERMINAL_FONT_LOAD_TEXT),
       ),
     );
@@ -591,6 +593,8 @@ export class GhosttyTerminalSurface {
   private fontFamily: string;
   private requestedFontFamily: string | undefined;
   private fontSize: number;
+  private fontWeight: number;
+  private lineHeight: number | null;
   private fontEpoch = 0;
   private pendingFontEpoch: number | null = null;
   private readonly stopObservingResize: () => void;
@@ -708,6 +712,8 @@ export class GhosttyTerminalSurface {
     this.fontFamily = fontFamily;
     this.requestedFontFamily = options.font?.family;
     this.fontSize = terminalFontSize(options.font?.size);
+    this.fontWeight = options.font?.weight ?? 400;
+    this.lineHeight = options.font?.lineHeight ?? null;
     this.installEvents();
     // The input is mounted before the core loads, so focus can land before the listeners.
     this.focused = document.activeElement === input;
@@ -763,8 +769,17 @@ export class GhosttyTerminalSurface {
         // Load bundled fonts before measuring; fallback metrics would size the wrong grid.
         await ensureTerminalSymbolsFont();
       } catch {}
-      const fontFamily = await loadTerminalFontFamily(options.font?.family, fontSize);
-      const metrics = measureGhosttyCell(context, fontSize, fontFamily);
+      const fontFamily = await loadTerminalFontFamily(
+        options.font?.family,
+        fontSize,
+        options.font?.weight ?? 400,
+      );
+      const metrics = measureGhosttyCell(
+        context,
+        fontSize,
+        fontFamily,
+        options.font?.lineHeight ?? null,
+      );
       const grid = terminalGridSize(
         mount.clientWidth,
         mount.clientHeight,
@@ -864,20 +879,28 @@ export class GhosttyTerminalSurface {
   async setFont(font: GhosttyTerminalFont): Promise<void> {
     if (this.disposed) return;
     const fontSize = terminalFontSize(font.size);
+    const fontWeight = font.weight ?? 400;
     // Commit fields with loaded metrics; the epoch makes the newest overlapping call win.
     const epoch = ++this.fontEpoch;
     this.pendingFontEpoch = epoch;
-    const fontFamily = await loadTerminalFontFamily(font.family, fontSize);
+    const fontFamily = await loadTerminalFontFamily(font.family, fontSize, fontWeight);
     if (this.disposed || epoch !== this.fontEpoch) return;
     this.pendingFontEpoch = null;
     this.fontFamily = fontFamily;
     this.requestedFontFamily = font.family;
     this.fontSize = fontSize;
+    this.fontWeight = fontWeight;
+    this.lineHeight = font.lineHeight ?? null;
     this.applyFontMetrics();
   }
 
   private applyFontMetrics(): void {
-    this.metrics = measureGhosttyCell(this.context, this.fontSize, this.fontFamily);
+    this.metrics = measureGhosttyCell(
+      this.context,
+      this.fontSize,
+      this.fontFamily,
+      this.lineHeight,
+    );
     this.core.resize(this.cols, this.rows, this.metrics.width, this.metrics.height);
     this.inputLeft = -1;
     this.inputTop = -1;
@@ -904,7 +927,12 @@ export class GhosttyTerminalSurface {
       this.applyFontMetrics();
       return;
     }
-    const metrics = measureGhosttyCell(this.context, this.fontSize, this.fontFamily);
+    const metrics = measureGhosttyCell(
+      this.context,
+      this.fontSize,
+      this.fontFamily,
+      this.lineHeight,
+    );
     if (
       metrics.width === this.metrics.width &&
       metrics.height === this.metrics.height &&
@@ -2149,6 +2177,7 @@ export class GhosttyTerminalSurface {
       metrics: this.metrics,
       fontSize: this.fontSize,
       fontFamily: this.fontFamily,
+      fontWeight: this.fontWeight,
       padding: CONTENT_PADDING,
       originY: this.originY,
       forceFull: this.forceFullRender,

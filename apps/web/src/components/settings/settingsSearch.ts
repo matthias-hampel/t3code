@@ -465,7 +465,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "interface-font",
     title: msg("Interface font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size system sans")],
+    searchTerms: [msg("typography family size weight bold line height spacing system sans")],
   },
   {
     id: "prompt-font",
@@ -477,13 +477,17 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "code-font",
     title: msg("Code font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace code blocks diffs file previews")],
+    searchTerms: [
+      msg(
+        "typography family size weight bold line height spacing monospace code blocks diffs file previews",
+      ),
+    ],
   },
   {
     id: "terminal-font",
     title: msg("Terminal font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace output")],
+    searchTerms: [msg("typography family size weight bold line height spacing monospace output")],
   },
   {
     id: "separate-fonts",

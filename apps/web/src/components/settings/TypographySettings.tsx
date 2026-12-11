@@ -2,6 +2,10 @@ import type { ReactNode } from "react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   DEFAULT_UNIFIED_SETTINGS,
+  FONT_WEIGHTS,
+  type FontWeight,
+  LINE_HEIGHTS,
+  type LineHeight,
   MAX_CODE_FONT_SIZE,
   MAX_INTERFACE_FONT_SIZE,
   MAX_PROMPT_FONT_SIZE,
@@ -13,6 +17,7 @@ import {
 } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
+import { MoveVerticalIcon } from "lucide-react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { isMacPlatform } from "../../lib/utils";
@@ -23,8 +28,6 @@ import {
   isFontFamilyAvailable,
   isMonospaceFamily,
   resolveDefaultFamilyLabel,
-  resolveTerminalFontPreference,
-  resolveTerminalFontSizePreference,
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
 } from "../../appearanceFonts";
 import { AdvancedSettings } from "./AdvancedSettings";
@@ -78,7 +81,7 @@ function InterfaceFontRow({ preview }: { preview?: ReactNode }) {
     <FontFamilySettingsRow
       {...searchableSetting("interface-font")}
       resetLabel={gt`Reset interface font to default`}
-      description={gt`Everything outside code blocks and the terminal.`}
+      description={gt`Everything outside code blocks and the terminal. Line height applies to chat messages.`}
       defaultFamily={defaults.sans}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilySans}
       value={settings.fontFamilySans}
@@ -87,8 +90,20 @@ function InterfaceFontRow({ preview }: { preview?: ReactNode }) {
         updateSettings({
           fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans,
           fontSizeInterface: DEFAULT_UNIFIED_SETTINGS.fontSizeInterface,
+          fontWeightInterface: DEFAULT_UNIFIED_SETTINGS.fontWeightInterface,
+          lineHeightInterface: DEFAULT_UNIFIED_SETTINGS.lineHeightInterface,
         })
       }
+      weight={{
+        value: settings.fontWeightInterface,
+        defaultValue: DEFAULT_UNIFIED_SETTINGS.fontWeightInterface,
+        onChange: (fontWeightInterface) => updateSettings({ fontWeightInterface }),
+      }}
+      lineHeight={{
+        value: settings.lineHeightInterface,
+        defaultValue: DEFAULT_UNIFIED_SETTINGS.lineHeightInterface,
+        onChange: (lineHeightInterface) => updateSettings({ lineHeightInterface }),
+      }}
       size={{
         label: gt`Interface font size`,
         min: MIN_INTERFACE_FONT_SIZE,
@@ -166,8 +181,20 @@ function CodeFontRow({
         updateSettings({
           fontFamilyCode: DEFAULT_UNIFIED_SETTINGS.fontFamilyCode,
           fontSizeCode: DEFAULT_UNIFIED_SETTINGS.fontSizeCode,
+          fontWeightCode: DEFAULT_UNIFIED_SETTINGS.fontWeightCode,
+          lineHeightCode: DEFAULT_UNIFIED_SETTINGS.lineHeightCode,
         })
       }
+      weight={{
+        value: settings.fontWeightCode,
+        defaultValue: DEFAULT_UNIFIED_SETTINGS.fontWeightCode,
+        onChange: (fontWeightCode) => updateSettings({ fontWeightCode }),
+      }}
+      lineHeight={{
+        value: settings.lineHeightCode,
+        defaultValue: DEFAULT_UNIFIED_SETTINGS.lineHeightCode,
+        onChange: (lineHeightCode) => updateSettings({ lineHeightCode }),
+      }}
       requireMonospace
       size={{
         label: gt`Code font size`,
@@ -201,8 +228,20 @@ function TerminalFontRow() {
         updateSettings({
           fontFamilyTerminal: DEFAULT_UNIFIED_SETTINGS.fontFamilyTerminal,
           fontSizeTerminal: DEFAULT_UNIFIED_SETTINGS.fontSizeTerminal,
+          fontWeightTerminal: DEFAULT_UNIFIED_SETTINGS.fontWeightTerminal,
+          lineHeightTerminal: DEFAULT_UNIFIED_SETTINGS.lineHeightTerminal,
         })
       }
+      weight={{
+        value: settings.fontWeightTerminal,
+        defaultValue: DEFAULT_UNIFIED_SETTINGS.fontWeightTerminal,
+        onChange: (fontWeightTerminal) => updateSettings({ fontWeightTerminal }),
+      }}
+      lineHeight={{
+        value: settings.lineHeightTerminal,
+        defaultValue: DEFAULT_UNIFIED_SETTINGS.lineHeightTerminal,
+        onChange: (lineHeightTerminal) => updateSettings({ lineHeightTerminal }),
+      }}
       requireMonospace
       size={{
         label: gt`Terminal font size`,
@@ -214,12 +253,10 @@ function TerminalFontRow() {
       }}
       preview={
         <TerminalFontPreview
-          family={resolveTerminalFontPreference({
-            advanced: true,
-            code: settings.fontFamilyCode,
-            terminal: settings.fontFamilyTerminal,
-          })}
+          family={settings.fontFamilyTerminal}
           size={settings.fontSizeTerminal}
+          weight={settings.fontWeightTerminal}
+          lineHeight={settings.lineHeightTerminal}
         />
       }
     />
@@ -334,16 +371,10 @@ function SimpleFontRows() {
           <>
             <CodeFontPreview />
             <TerminalFontPreview
-              family={resolveTerminalFontPreference({
-                advanced: false,
-                code: settings.fontFamilyCode,
-                terminal: settings.fontFamilyTerminal,
-              })}
-              size={resolveTerminalFontSizePreference({
-                advanced: false,
-                code: settings.fontSizeCode,
-                terminal: settings.fontSizeTerminal,
-              })}
+              family={settings.fontFamilyCode}
+              size={settings.fontSizeCode}
+              weight={settings.fontWeightCode}
+              lineHeight={settings.lineHeightCode}
             />
           </>
         }
@@ -384,6 +415,96 @@ export function TypographySection() {
   );
 }
 
+interface RowPreference<T> {
+  readonly value: T;
+  readonly defaultValue: T;
+  readonly onChange: (value: T) => void;
+}
+
+function FontWeightSelect({
+  label,
+  preference,
+}: {
+  readonly label: string;
+  readonly preference: RowPreference<FontWeight>;
+}) {
+  const gt = useGT();
+  const names: Record<FontWeight, string> = {
+    300: gt({ context: "font weight" })`Light`,
+    400: gt({ context: "font weight" })`Regular`,
+    500: gt({ context: "font weight" })`Medium`,
+    600: gt({ context: "font weight" })`Semibold`,
+    700: gt({ context: "font weight" })`Bold`,
+  };
+  return (
+    <Select
+      value={String(preference.value)}
+      onValueChange={(next) => {
+        const weight = FONT_WEIGHTS.find((candidate) => String(candidate) === next);
+        if (weight !== undefined) preference.onChange(weight);
+      }}
+    >
+      <SelectTrigger size="sm" className="w-32 shrink-0" aria-label={label}>
+        <SelectValue>{names[preference.value]}</SelectValue>
+      </SelectTrigger>
+      <SelectPopup align="start" alignItemWithTrigger={false}>
+        {FONT_WEIGHTS.map((weight) => (
+          <SelectItem hideIndicator key={weight} value={String(weight)}>
+            <span style={{ fontWeight: weight }}>{names[weight]}</span>
+            <span className="ms-auto ps-3 text-muted-foreground tabular-nums">{weight}</span>
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
+  );
+}
+
+const AUTO_LINE_HEIGHT = "auto";
+
+function LineHeightSelect({
+  label,
+  preference,
+}: {
+  readonly label: string;
+  readonly preference: RowPreference<LineHeight>;
+}) {
+  const gt = useGT();
+  const format = (value: LineHeight) =>
+    value === null ? gt({ context: "line height" })`Auto` : value.toFixed(1);
+  return (
+    <Select
+      value={preference.value === null ? AUTO_LINE_HEIGHT : String(preference.value)}
+      onValueChange={(next) => {
+        if (next === AUTO_LINE_HEIGHT) {
+          preference.onChange(null);
+          return;
+        }
+        const lineHeight = LINE_HEIGHTS.find((candidate) => String(candidate) === next);
+        if (lineHeight !== undefined) preference.onChange(lineHeight);
+      }}
+    >
+      <SelectTrigger size="sm" className="w-24 shrink-0" aria-label={label}>
+        <SelectValue>
+          <span className="flex items-center gap-1.5">
+            <MoveVerticalIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+            {format(preference.value)}
+          </span>
+        </SelectValue>
+      </SelectTrigger>
+      <SelectPopup align="end" alignItemWithTrigger={false}>
+        <SelectItem hideIndicator value={AUTO_LINE_HEIGHT}>
+          {format(null)}
+        </SelectItem>
+        {LINE_HEIGHTS.map((lineHeight) => (
+          <SelectItem hideIndicator key={lineHeight} value={String(lineHeight)}>
+            {format(lineHeight)}
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
+  );
+}
+
 function FontFamilySettingsRow({
   id,
   title,
@@ -397,6 +518,8 @@ function FontFamilySettingsRow({
   onReset,
   requireMonospace = false,
   size,
+  weight,
+  lineHeight,
 }: {
   id?: string;
   title: string;
@@ -417,6 +540,8 @@ function FontFamilySettingsRow({
     defaultValue: number;
     onChange: (v: number) => void;
   };
+  weight?: RowPreference<FontWeight>;
+  lineHeight?: RowPreference<LineHeight>;
 }) {
   const gt = useGT();
   const trimmed = value.trim();
@@ -469,7 +594,10 @@ function FontFamilySettingsRow({
     onReset();
   };
   const resetAction =
-    value !== defaultValue || size.value !== size.defaultValue ? (
+    value !== defaultValue ||
+    size.value !== size.defaultValue ||
+    (weight !== undefined && weight.value !== weight.defaultValue) ||
+    (lineHeight !== undefined && lineHeight.value !== lineHeight.defaultValue) ? (
       <SettingResetButton ariaLabel={resetLabel} onClick={resetToDefault} />
     ) : null;
   const fontEnumeration = useFontEnumeration();
@@ -537,9 +665,10 @@ function FontFamilySettingsRow({
         value={draft}
       />
     );
-  const control = (
-    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto @min-[32rem]/settings-row:flex-nowrap">
-      <div className="min-w-36 flex-1 sm:w-44 sm:flex-none">{familyControl}</div>
+  // Below the description rather than in the side column, so all four controls fit one row.
+  const controls = (
+    <div className="mt-3 mb-2 flex flex-wrap items-center gap-2">
+      <div className="min-w-40 flex-1">{familyControl}</div>
       <Select
         value={String(size.value)}
         onValueChange={(next) => {
@@ -550,7 +679,7 @@ function FontFamilySettingsRow({
           }
         }}
       >
-        <SelectTrigger size="sm" className="w-22 shrink-0" aria-label={size.label}>
+        <SelectTrigger size="sm" className="w-24 shrink-0" aria-label={size.label}>
           <SelectValue>{size.value} px</SelectValue>
         </SelectTrigger>
         <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -563,6 +692,12 @@ function FontFamilySettingsRow({
           )}
         </SelectPopup>
       </Select>
+      {weight !== undefined ? (
+        <FontWeightSelect label={gt`${{ title }} weight`} preference={weight} />
+      ) : null}
+      {lineHeight !== undefined ? (
+        <LineHeightSelect label={gt`${{ title }} line height`} preference={lineHeight} />
+      ) : null}
     </div>
   );
   return (
@@ -571,8 +706,8 @@ function FontFamilySettingsRow({
       title={title}
       description={description}
       resetAction={resetAction}
-      control={control}
     >
+      {controls}
       {preview}
     </SettingsRow>
   );

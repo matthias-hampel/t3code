@@ -202,9 +202,19 @@ function fillCellDecorations(
   if (cell.overline) context.fillRect(left, top + 1, width, 1);
 }
 
-function fontForCell(cell: GhosttyCell, fontSize: number, fontFamily: string): string {
+/** Bold sits three steps above the regular weight, so 400 keeps the usual 700. */
+export function terminalBoldWeight(weight: number): number {
+  return Math.min(900, weight + 300);
+}
+
+function fontForCell(
+  cell: GhosttyCell,
+  fontSize: number,
+  fontFamily: string,
+  fontWeight: number,
+): string {
   const style = cell.italic ? "italic" : "normal";
-  const weight = cell.bold ? "700" : "400";
+  const weight = cell.bold ? terminalBoldWeight(fontWeight) : fontWeight;
   return `${style} ${weight} ${fontSize}px ${fontFamily}`;
 }
 
@@ -212,6 +222,7 @@ export function measureGhosttyCell(
   context: CanvasRenderingContext2D,
   fontSize: number,
   fontFamily: string,
+  lineHeight: number | null = null,
 ): GhosttyCellMetrics {
   context.font = `normal 400 ${fontSize}px ${fontFamily}`;
   const widthMeasurement = context.measureText("M");
@@ -219,7 +230,7 @@ export function measureGhosttyCell(
   const ascent = verticalMeasurement.actualBoundingBoxAscent || fontSize;
   const descent = verticalMeasurement.actualBoundingBoxDescent;
   const glyphHeight = ascent + descent;
-  const height = Math.max(1, Math.round(fontSize * 1.35), Math.ceil(glyphHeight));
+  const height = Math.max(1, Math.round(fontSize * (lineHeight ?? 1.35)), Math.ceil(glyphHeight));
   return {
     width: Math.max(1, widthMeasurement.width),
     height,
@@ -245,6 +256,7 @@ export function renderGhosttySnapshot(options: {
   readonly metrics: GhosttyCellMetrics;
   readonly fontSize: number;
   readonly fontFamily: string;
+  readonly fontWeight?: number;
   readonly padding: number;
   readonly forceFull: boolean;
   readonly cursorOn: boolean;
@@ -265,6 +277,7 @@ export function renderGhosttySnapshot(options: {
     cursorOn,
     previousCursorY,
   } = options;
+  const fontWeight = options.fontWeight ?? 400;
   const focused = options.focused ?? true;
   const selectionBackground = options.selectionBackground ?? DEFAULT_SELECTION_BACKGROUND;
   const hoveredLinkRange = options.hoveredLinkRange ?? null;
@@ -385,7 +398,7 @@ export function renderGhosttySnapshot(options: {
           height,
         );
         context.clip();
-        context.font = fontForCell(first, fontSize, fontFamily);
+        context.font = fontForCell(first, fontSize, fontFamily, fontWeight);
         context.fillStyle = cssColor(first.foreground);
         fillGhosttyRunText(
           context,
@@ -459,7 +472,7 @@ export function renderGhosttySnapshot(options: {
             0,
           );
         } else {
-          context.font = fontForCell(cell, fontSize, fontFamily);
+          context.font = fontForCell(cell, fontSize, fontFamily, fontWeight);
           context.textAlign = wide ? "center" : "start";
           context.save();
           context.beginPath();

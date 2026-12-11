@@ -214,6 +214,16 @@ export const TerminalFontSize = Schema.Int.check(
 export type TerminalFontSize = typeof TerminalFontSize.Type;
 const DEFAULT_TERMINAL_FONT_SIZE: TerminalFontSize = 12;
 
+export const FONT_WEIGHTS = [300, 400, 500, 600, 700] as const;
+export const FontWeight = Schema.Literals(FONT_WEIGHTS);
+export type FontWeight = typeof FontWeight.Type;
+const DEFAULT_FONT_WEIGHT: FontWeight = 400;
+
+export const LINE_HEIGHTS = [1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2] as const;
+// Null keeps each surface's own default, since chat prose, code blocks and the terminal differ.
+export const LineHeight = Schema.NullOr(Schema.Literals(LINE_HEIGHTS));
+export type LineHeight = typeof LineHeight.Type;
+
 // "artwork" follows the running channel and shows nothing on Latest. The fixed artwork
 // modes let any channel opt into a specific channel's art.
 export const EnvironmentIdentificationMode = Schema.Literals([
@@ -525,6 +535,16 @@ export const ClientSettingsSchema = Schema.Struct({
   fontSizeTerminal: TerminalFontSize.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TERMINAL_FONT_SIZE)),
   ),
+  fontWeightInterface: FontWeight.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_FONT_WEIGHT)),
+  ),
+  fontWeightCode: FontWeight.pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_FONT_WEIGHT))),
+  fontWeightTerminal: FontWeight.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_FONT_WEIGHT)),
+  ),
+  lineHeightInterface: LineHeight.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  lineHeightCode: LineHeight.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  lineHeightTerminal: LineHeight.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   fontFamilyCode: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   fontFamilyComposer: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   fontFamilySans: FontFamilyPreference.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
@@ -2505,6 +2525,12 @@ export const ClientSettingsPatch = Schema.Struct({
   fontSizePrompt: Schema.optionalKey(PromptFontSize),
   fontSizeCode: Schema.optionalKey(CodeFontSize),
   fontSizeTerminal: Schema.optionalKey(TerminalFontSize),
+  fontWeightInterface: Schema.optionalKey(FontWeight),
+  fontWeightCode: Schema.optionalKey(FontWeight),
+  fontWeightTerminal: Schema.optionalKey(FontWeight),
+  lineHeightInterface: Schema.optionalKey(LineHeight),
+  lineHeightCode: Schema.optionalKey(LineHeight),
+  lineHeightTerminal: Schema.optionalKey(LineHeight),
   fontFamilyCode: Schema.optionalKey(FontFamilyPreference),
   fontFamilyComposer: Schema.optionalKey(FontFamilyPreference),
   fontFamilySans: Schema.optionalKey(FontFamilyPreference),
