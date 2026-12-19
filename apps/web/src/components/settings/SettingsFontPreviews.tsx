@@ -16,7 +16,11 @@ import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { useDiffThemeName, type DiffThemeName } from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { hasCommandForKeyDown } from "~/shortcuts/dispatcher";
-import { type GhosttyTerminalFont, GhosttyTerminalSurface } from "~/terminal/ghostty/surface";
+import {
+  type GhosttyTerminalFont,
+  GhosttyTerminalSurface,
+} from "@t3tools/terminal-ghostty/surface";
+import { webGhosttyHost } from "~/terminal/ghostty/host";
 import { Skeleton } from "../ui/skeleton";
 
 const PREVIEW_SKILLS: ReadonlyArray<ServerProviderSkill> = [
@@ -224,6 +228,7 @@ export function TerminalFontPreview({ family, size, weight, lineHeight }: Termin
     };
 
     void GhosttyTerminalSurface.create(mount, {
+      host: webGhosttyHost,
       theme: terminalThemeFromApp(mount),
       font: initialFont,
       onData: echo,
