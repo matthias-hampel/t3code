@@ -14,24 +14,53 @@ jobs:
   sync:
     if: github.repository == 'matthias-hampel/t3code' && github.ref == 'refs/heads/custom'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    environment: fork-sync
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Fast-forward main to upstream
+        id: sync
         run: |
           set -euo pipefail
           upstream=$(gh api repos/pingdotgg/t3code/git/ref/heads/main --jq .object.sha)
           main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [[ "$main" != "$upstream" ]]; then
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" \
-              -f sha="$upstream" -F force=false --silent
+          if [[ "$main" == "$upstream" ]]; then
+            echo "main is already at $upstream"
+          elif gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" \
+            -f sha="$upstream" -F force=false --silent; then
+            echo "Updated main to $upstream"
+          else
+            # GITHUB_TOKEN cannot fast-forward across changes to workflow files.
+            echo "retry=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "main is at $upstream"
+
+      - name: Retry with deploy key or verify key on manual runs
+        if: steps.sync.outputs.retry == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          FORK_SYNC_KEY: ${{ secrets.FORK_SYNC_KEY }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          umask 077
+          trap 'rm -f fork-key' EXIT
+          printf '%s\n' "$FORK_SYNC_KEY" > fork-key
+          unset FORK_SYNC_KEY
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > github-hosts
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/fork-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/github-hosts"
+          git clone --bare --filter=blob:none --single-branch --branch main --no-tags https://github.com/pingdotgg/t3code.git upstream.git
+          git -C upstream.git push "git@github.com:$GITHUB_REPOSITORY.git" main:main
 
       - name: Merge main into custom
         run: |
           set -euo pipefail
-          gh api --method POST "repos/$GITHUB_REPOSITORY/merges" \
+          if ! result=$(gh api --method POST "repos/$GITHUB_REPOSITORY/merges" \
             -f base=custom -f head=main -f commit_message="Merge main into custom" \
-            --jq '.sha'
+            --jq '.sha' 2>&1); then
+            echo "$result"
+            if [[ "$result" == *"HTTP 409"* ]]; then
+              echo "::error::main is synced. Resolve the merge conflict on custom manually. No custom changes were overwritten."
+            fi
+            exit 1
+          fi
+          echo "${result:-custom is up to date}"
